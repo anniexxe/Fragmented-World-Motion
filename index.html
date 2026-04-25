@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fragment Motion Artifact</title>
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg: #f2eee6;
+      --ink: #111;
+      --pink: #e76f86;
+      --red: #a12d34;
+      --brick: #7b342d;
+      --cream: #f0c39a;
+      --sage: #6f7b4a;
+      --olive: #536435;
+      --dust: #b69f94;
+      --blue: #9fbac5;
+    }
+
+    body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 22% 26%, rgba(255,255,255,.48), transparent 22%),
+        radial-gradient(circle at 70% 72%, rgba(255,255,255,.36), transparent 26%),
+        linear-gradient(130deg, #f4eee6 0%, #e9a2a8 38%, #f3c49b 62%, #d9e5e8 100%);
+      color: var(--ink);
+      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: .22;
+      background-image:
+        radial-gradient(circle, rgba(220, 60, 80, .38) 1px, transparent 1.8px),
+        radial-gradient(circle, rgba(20, 80, 100, .28) 1px, transparent 1.8px),
+        radial-gradient(circle, rgba(240, 215, 170, .38) 1px, transparent 1.8px);
+      background-size: 7px 7px, 9px 9px, 11px 11px;
+      background-position: 0 0, 2px 3px, 4px 5px;
+      mix-blend-mode: multiply;
+    }
+
+    .motion-stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .system-label {
+      position: fixed;
+      left: 28px;
+      top: 24px;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 11px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .system-label::before {
+      content: "";
+      width: 9px;
+      height: 9px;
+      background: #111;
+    }
+
+    .side-note {
+      position: fixed;
+      left: 28px;
+      top: 50%;
+      z-index: 50;
+      transform: translateY(-50%) rotate(-90deg);
+      transform-origin: left center;
+      font-size: 10px;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      color: rgba(17,17,17,.58);
+    }
+
+    .status {
+      position: fixed;
+      right: 30px;
+      bottom: 26px;
+      z-index: 50;
+      font-size: 10px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: rgba(17,17,17,.7);
+    }
+
+    .controls {
+      position: fixed;
+      right: 30px;
+      top: 24px;
+      z-index: 80;
+      display: flex;
+      gap: 10px;
+    }
+
+    button {
+      border: 1px solid rgba(17,17,17,.75);
+      background: rgba(242,238,230,.58);
+      padding: 9px 12px;
+      font-size: 10px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+    }
+
+    button:hover {
+      background: #111;
+      color: #f2eee6;
+    }
+
+    .core {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: min(76vw, 860px);
+      height: min(76vw, 860px);
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .core::before {
+      content: "";
+      position: absolute;
+      inset: 16%;
+      border-radius: 50%;
+      border: 1px solid rgba(17,17,17,.14);
+      animation: pulse 5.8s ease-in-out infinite;
+    }
+
+    .core::after {
+      content: "";
+      position: absolute;
+      inset: 28%;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,.55);
+      animation: pulse 5.8s ease-in-out infinite reverse;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(.92); opacity: .18; }
+      50% { transform: scale(1.08); opacity: .62; }
+    }
+
+    .fragment {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      opacity: 0;
+      background: var(--dust);
+      mix-blend-mode: multiply;
+      box-shadow: 0 8px 18px rgba(17,17,17,.08);
+      animation: cycle 9.6s cubic-bezier(.16,1,.3,1) infinite;
+      animation-delay: var(--delay);
+      transform: translate(var(--sx), var(--sy)) rotate(var(--sr)) scale(var(--scale));
+    }
+
+    .fragment.pixel {
+      width: var(--w);
+      height: var(--w);
+    }
+
+    .fragment.strip {
+      width: var(--w);
+      height: var(--h);
+    }
+
+    .fragment.dot {
+      width: var(--w);
+      height: var(--w);
+      border-radius: 50%;
+    }
+
+    @keyframes cycle {
+      0% {
+        opacity: 0;
+        filter: blur(4px);
+        transform: translate(var(--sx), var(--sy)) rotate(var(--sr)) scale(var(--scale));
+      }
+      18% {
+        opacity: .88;
+      }
+      43% {
+        opacity: .94;
+        filter: blur(.2px);
+        transform: translate(var(--tx), var(--ty)) rotate(var(--tr)) scale(1);
+      }
+      62% {
+        opacity: .94;
+        filter: blur(.2px);
+        transform: translate(var(--tx), var(--ty)) rotate(var(--tr)) scale(1);
+      }
+      82% {
+        opacity: .46;
+        filter: blur(2px);
+        transform: translate(var(--cx), var(--cy)) rotate(var(--cr)) scale(.72);
+      }
+      100% {
+        opacity: 0;
+        filter: blur(5px);
+        transform: translate(var(--ex), var(--ey)) rotate(var(--er)) scale(.28);
+      }
+    }
+
+    .word {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      opacity: 0;
+      color: white;
+      font-family: Georgia, "Times New Roman", serif;
+      font-weight: 700;
+      letter-spacing: -.08em;
+      text-shadow: 0 0 22px rgba(145, 42, 52, .18);
+      animation: wordCycle 9.6s cubic-bezier(.16,1,.3,1) infinite;
+      animation-delay: var(--delay);
+      transform: translate(var(--sx), var(--sy)) rotate(var(--sr));
+      white-space: nowrap;
+    }
+
+    .word.outline {
+      color: transparent;
+      -webkit-text-stroke: 1.2px rgba(255,255,255,.95);
+      text-shadow: none;
+    }
+
+    .word.soft-red {
+      color: rgba(160,45,55,.74);
+      text-shadow: none;
+    }
+
+    @keyframes wordCycle {
+      0% {
+        opacity: 0;
+        filter: blur(5px);
+        transform: translate(var(--sx), var(--sy)) rotate(var(--sr)) scale(.8);
+      }
+      24% {
+        opacity: .84;
+      }
+      46% {
+        opacity: .96;
+        filter: blur(0);
+        transform: translate(var(--tx), var(--ty)) rotate(0deg) scale(1);
+      }
+      64% {
+        opacity: .96;
+        filter: blur(0);
+        transform: translate(var(--tx), var(--ty)) rotate(0deg) scale(1);
+      }
+      100% {
+        opacity: 0;
+        filter: blur(5px);
+        transform: translate(var(--ex), var(--ey)) rotate(var(--er)) scale(.65);
+      }
+    }
+
+    .statement {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      z-index: 20;
+      transform: translate(-50%, -50%);
+      width: min(86vw, 1050px);
+      height: min(76vh, 760px);
+      pointer-events: none;
+    }
+
+    .w1 {
+      font-size: clamp(70px, 11vw, 180px);
+      --tx: -45vw;
+      --ty: -32vh;
+      --sx: -70vw;
+      --sy: -58vh;
+      --sr: -12deg;
+      --ex: -35vw;
+      --ey: -65vh;
+      --er: 10deg;
+      --delay: .2s;
+    }
+
+    .w2 {
+      font-size: clamp(42px, 7vw, 108px);
+      --tx: 6vw;
+      --ty: -18vh;
+      --sx: 58vw;
+      --sy: -46vh;
+      --sr: 9deg;
+      --ex: 44vw;
+      --ey: -30vh;
+      --er: -12deg;
+      --delay: .42s;
+    }
+
+    .w3 {
+      font-size: clamp(72px, 12vw, 190px);
+      --tx: -30vw;
+      --ty: -2vh;
+      --sx: -66vw;
+      --sy: 18vh;
+      --sr: -8deg;
+      --ex: -42vw;
+      --ey: 34vh;
+      --er: 14deg;
+      --delay: .08s;
+    }
+
+    .w4 {
+      font-size: clamp(66px, 10vw, 165px);
+      --tx: -4vw;
+      --ty: 22vh;
+      --sx: 65vw;
+      --sy: 52vh;
+      --sr: 11deg;
+      --ex: 32vw;
+      --ey: 58vh;
+      --er: -9deg;
+      --delay: .3s;
+    }
+
+    .w5 {
+      font-size: clamp(60px, 9vw, 140px);
+      --tx: 10vw;
+      --ty: 10vh;
+      --sx: 70vw;
+      --sy: 60vh;
+      --sr: -15deg;
+      --ex: 30vw;
+      --ey: 40vh;
+      --er: 13deg;
+      --delay: .55s;
+    }
+
+    .scanline {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 1px;
+      background: rgba(17,17,17,.22);
+      animation: scan 4.8s ease-in-out infinite alternate;
+      opacity: .45;
+    }
+
+    @keyframes scan {
+      from { transform: translateY(-34vh); }
+      to { transform: translateY(34vh); }
+    }
+
+    .pause * {
+      animation-play-state: paused !important;
+    }
+  </style>
+</head>
+
+<body>
+  <main class="motion-stage" id="stage">
+    <div class="system-label"></div>
+    <div class="side-note"></div>
+
+    <div class="controls">
+      <button id="pauseBtn">P@use</button>
+      <button id="restartBtn">R3start</button>
+    </div>
+
+    <div class="core"></div>
+    <div class="scanline"></div>
+
+    <section class="statement" id="statement">
+      <div class="word w1">Me@ni-g</div>
+      <div class="word w2">i3 N0T</div>
+      <div class="word w3">G1VEN</div>
+      <div class="word w4">it is</div>
+      <div class="word w5">AS-EMBL3-</div>
+    </section>
+
+    <div class="status"></div>
+  </main>
+
+  <script>
+    const stage = document.getElementById("stage");
+    const colors = [
+      "#e76f86",
+      "#a12d34",
+      "#7b342d",
+      "#f0c39a",
+      "#6f7b4a",
+      "#536435",
+      "#b69f94",
+      "#9fbac5",
+      "#f6eee1"
+    ];
+
+    function rand(min, max) {
+      return Math.random() * (max - min) + min;
+    }
+
+    function createFragments() {
+      const amount = 230;
+
+      for (let i = 0; i < amount; i++) {
+        const frag = document.createElement("div");
+        frag.classList.add("fragment");
+
+        const type = Math.random();
+        if (type < 0.52) {
+          frag.classList.add("pixel");
+          const s = rand(10, 42);
+          frag.style.setProperty("--w", s + "px");
+          frag.style.setProperty("--h", s + "px");
+        } else if (type < 0.84) {
+          frag.classList.add("strip");
+          frag.style.setProperty("--w", rand(70, 260) + "px");
+          frag.style.setProperty("--h", rand(14, 42) + "px");
+        } else {
+          frag.classList.add("dot");
+          const s = rand(5, 12);
+          frag.style.setProperty("--w", s + "px");
+          frag.style.setProperty("--h", s + "px");
+        }
+
+        const angle = rand(0, Math.PI * 2);
+        const radius = rand(60, 320);
+        const tx = Math.cos(angle) * radius;
+        const ty = Math.sin(angle) * radius * 0.78;
+
+        frag.style.background = colors[Math.floor(Math.random() * colors.length)];
+        frag.style.left = "50%";
+        frag.style.top = "50%";
+
+        frag.style.setProperty("--tx", tx + "px");
+        frag.style.setProperty("--ty", ty + "px");
+        frag.style.setProperty("--tr", rand(-6, 6) + "deg");
+
+        frag.style.setProperty("--sx", rand(-900, 900) + "px");
+        frag.style.setProperty("--sy", rand(-620, 620) + "px");
+        frag.style.setProperty("--sr", rand(-40, 40) + "deg");
+        frag.style.setProperty("--scale", rand(.35, 1.45));
+
+        frag.style.setProperty("--cx", rand(-110, 110) + "px");
+        frag.style.setProperty("--cy", rand(-90, 90) + "px");
+        frag.style.setProperty("--cr", rand(-18, 18) + "deg");
+
+        frag.style.setProperty("--ex", rand(-850, 850) + "px");
+        frag.style.setProperty("--ey", rand(-600, 600) + "px");
+        frag.style.setProperty("--er", rand(-60, 60) + "deg");
+        frag.style.setProperty("--delay", rand(0, 1.8) + "s");
+
+        stage.appendChild(frag);
+      }
+    }
+
+    createFragments();
+
+    const pauseBtn = document.getElementById("pauseBtn");
+    const restartBtn = document.getElementById("restartBtn");
+
+    pauseBtn.addEventListener("click", () => {
+      stage.classList.toggle("pause");
+      pauseBtn.textContent = stage.classList.contains("pause") ? "Play" : "Pause";
+    });
+
+    restartBtn.addEventListener("click", () => {
+      const all = document.querySelectorAll(".fragment, .word, .scanline, .core::before");
+      document.querySelectorAll(".fragment, .word, .scanline, .core").forEach(el => {
+        el.style.animation = "none";
+        el.offsetHeight;
+        el.style.animation = "";
+      });
+    });
+  </script>
+</body>
+</html>
